@@ -22,7 +22,7 @@ fun PomodoroScreen(onBack: () -> Unit) {
 
     val isRunning = pomState != PomodoroState.IDLE
     val isBreak = pomState == PomodoroState.SHORT_BREAK || pomState == PomodoroState.LONG_BREAK
-    val workMin = Graph.pomodoro.workMinutes
+    var workMin by remember { mutableIntStateOf(Graph.pomodoro.workMinutes) }
     val breakMin = Graph.pomodoro.shortBreakMinutes
 
     val totalSecs = if (isBreak) breakMin * 60f else workMin * 60f
@@ -103,12 +103,12 @@ fun PomodoroScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("وقت التركيز:", modifier = Modifier.weight(1f))
                         OutlinedButton(
-                            onClick = { if (Graph.pomodoro.workMinutes > 5) Graph.pomodoro.workMinutes -= 5 },
+                            onClick = { if (workMin > 5) { workMin -= 5; Graph.pomodoro.workMinutes = workMin } },
                             contentPadding = PaddingValues(0.dp), modifier = Modifier.size(36.dp)
                         ) { Text("−") }
                         Text(" ${workMin} د ", fontWeight = FontWeight.Bold)
                         OutlinedButton(
-                            onClick = { Graph.pomodoro.workMinutes += 5 },
+                            onClick = { workMin += 5; Graph.pomodoro.workMinutes = workMin },
                             contentPadding = PaddingValues(0.dp), modifier = Modifier.size(36.dp)
                         ) { Text("+") }
                     }

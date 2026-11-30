@@ -51,11 +51,17 @@ object Graph {
     val isBubbleVisible = mutableStateOf(false)
     val characterExpression = mutableStateOf("neutral")
 
+    // ── الوضع الليلي / النهاري ─────────────────────────────────────
+    // null = تلقائي (يتبع النظام), true = داكن, false = فاتح
+    val darkThemeOverride = mutableStateOf<Boolean?>(null)
+
     var layoutParams: WindowManager.LayoutParams? = null
     var posX = 0; var posY = 0
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var initialized = false
+    var isFirstLaunch: Boolean = false
+        private set
 
     fun init(context: Context) {
         if (initialized) return
@@ -70,6 +76,14 @@ object Graph {
         sleep = SleepTracker(context)
         points = PointsRepository(context)
         storeRepo = StoreRepository(context, points)
+
+        val prefs = appContext.getSharedPreferences("mimo_app", android.content.Context.MODE_PRIVATE)
+        isFirstLaunch = !prefs.getBoolean("onboarding_done", false)
+        if (isFirstLaunch) prefs.edit().putBoolean("onboarding_done", true).apply()
+
+        // استعادة إعداد الثيم المحفوظ
+        val themeVal = prefs.getInt("theme_override", -1)
+        darkThemeOverride.value = when (themeVal) { 0 -> false; 1 -> true; else -> null }
 
         NotificationHelper.createChannels(appContext)
         val welcomed = points.giveWelcomeBonus()
@@ -86,7 +100,14 @@ object Graph {
             fireEvent(PhraseEvent.REMINDER)
         }
 
+        AlarmScheduler.scheduleAll(appContext)
         startScheduleLoop()
+    }
+
+    fun setDarkTheme(value: Boolean?) {
+        darkThemeOverride.value = value
+        val prefs = appContext.getSharedPreferences("mimo_app", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putInt("theme_override", when (value) { false -> 0; true -> 1; else -> -1 }).apply()
     }
 
     fun showScreenComment(text: String) {

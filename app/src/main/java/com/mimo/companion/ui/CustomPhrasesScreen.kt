@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimo.companion.Graph
+import com.mimo.companion.domain.custom.CustomPhrase
 import com.mimo.companion.domain.custom.PhraseEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +98,7 @@ private fun PhraseCard(phrase: CustomPhrase, onDelete: () -> Unit, onToggle: () 
 @Composable
 private fun AddPhraseDialog(onDismiss: () -> Unit, onAdd: (String, PhraseEvent) -> Unit) {
     var text by remember { mutableStateOf("") }
-    var selectedEvent by remember { mutableStateOf(PhraseEvent.MORNING) }
+    var selectedEvent by remember { mutableStateOf(PhraseEvent.REMINDER) }
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -136,12 +137,10 @@ private fun AddPhraseDialog(onDismiss: () -> Unit, onAdd: (String, PhraseEvent) 
 }
 
 private fun eventLabel(event: PhraseEvent): String = when (event) {
-    PhraseEvent.MORNING   -> "🌅 صباح"
-    PhraseEvent.AFTERNOON -> "☀️ ظهر"
-    PhraseEvent.EVENING   -> "🌆 مساء"
-    PhraseEvent.NIGHT     -> "🌙 ليل"
-    PhraseEvent.RANDOM    -> "🎲 عشوائي"
-    PhraseEvent.SCHEDULE  -> "⏰ مجدوَل"
-    PhraseEvent.REMINDER  -> "🔔 تذكير"
-    PhraseEvent.SLEEP     -> "🛏 نوم"
+    PhraseEvent.TAP      -> "👆 عند اللمس"
+    PhraseEvent.REMINDER -> "🔔 تذكير"
+    PhraseEvent.SCHEDULE -> "⏰ مجدوَل"
+    PhraseEvent.SLEEP    -> "🌙 وقت النوم"
+    PhraseEvent.WATER    -> "💧 تذكير الماء"
+    PhraseEvent.MOOD     -> "😊 تسجيل المزاج"
 }

@@ -58,9 +58,11 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
             setContent {
                 val bubbleText by Graph.bubbleText
                 val isBubbleVisible by Graph.isBubbleVisible
+                val activeShapeId by Graph.storeRepo.activeShapeId.collectAsState()
                 FloatingOverlay(
                     bubbleText = bubbleText,
                     isBubbleVisible = isBubbleVisible,
+                    activeShapeId = activeShapeId,
                     onTap = { Graph.onTapped() }
                 )
             }

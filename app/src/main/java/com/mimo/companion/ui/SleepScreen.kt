@@ -92,10 +92,12 @@ fun SleepScreen(onBack: () -> Unit) {
                 }
             }
 
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             Button(
                 onClick = {
                     sleepTracker.bedtimeHour = bedHour; sleepTracker.bedtimeMin = bedMin
                     sleepTracker.wakeHour = wakeHour; sleepTracker.wakeMin = wakeMin
+                    com.mimo.companion.AlarmScheduler.scheduleSleepAlarms(ctx)
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) { Text("💾 حفظ الإعدادات", fontSize = 16.sp) }

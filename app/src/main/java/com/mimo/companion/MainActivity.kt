@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.mimo.companion.ui.OnboardingScreen
 import com.mimo.companion.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
@@ -34,8 +36,10 @@ class MainActivity : ComponentActivity() {
         Graph.init(this)
         requestNotificationPermission()
         setContent {
-            MaterialTheme {
-                MimoHome(
+            val darkOverride by Graph.darkThemeOverride
+            val useDark = darkOverride ?: isSystemInDarkTheme()
+            MaterialTheme(colorScheme = if (useDark) darkColorScheme() else lightColorScheme()) {
+                MimoRoot(
                     onStartService = { checkAndStart() },
                     onStopService = { stopService(Intent(this, FloatingService::class.java)) }
                 )
@@ -60,6 +64,16 @@ class MainActivity : ComponentActivity() {
         } else {
             startForegroundService(Intent(this, FloatingService::class.java))
         }
+    }
+}
+
+@Composable
+private fun MimoRoot(onStartService: () -> Unit, onStopService: () -> Unit) {
+    var onboardingDone by remember { mutableStateOf(!Graph.isFirstLaunch) }
+    if (!onboardingDone) {
+        OnboardingScreen(onFinish = { onboardingDone = true })
+    } else {
+        MimoHome(onStartService = onStartService, onStopService = onStopService)
     }
 }
 

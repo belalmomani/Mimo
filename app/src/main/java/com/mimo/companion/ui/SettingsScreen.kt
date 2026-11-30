@@ -5,13 +5,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimo.companion.Graph
 
-enum class SettingsDestination { HOME, STORE, WATER, POMODORO, MOOD, QUOTE, SLEEP, CUSTOM_PHRASES, POINTS_HISTORY }
+enum class SettingsDestination {
+    HOME, STORE, WATER, POMODORO, MOOD, QUOTE, SLEEP,
+    CUSTOM_PHRASES, POINTS_HISTORY, NOTIF_SETTINGS, ABOUT
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,9 +31,13 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsDestination.QUOTE          -> { QuoteScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.SLEEP          -> { SleepScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.CUSTOM_PHRASES -> { CustomPhrasesScreen(onBack = { dest = SettingsDestination.HOME }); return }
-        SettingsDestination.POINTS_HISTORY -> { PointsHistoryScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.POINTS_HISTORY  -> { PointsHistoryScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.NOTIF_SETTINGS  -> { NotificationSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.ABOUT           -> { AboutScreen(onBack = { dest = SettingsDestination.HOME }); return }
         else -> {}
     }
+
+    val darkOverride by Graph.darkThemeOverride
 
     Scaffold(
         topBar = {
@@ -40,6 +48,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // ── رصيد النقاط ─────────────────────────────────────────
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("رصيد النقاط", fontWeight = FontWeight.Bold)
@@ -47,6 +56,30 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            // ── تبديل الوضع الليلي ───────────────────────────────────
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("🎨 المظهر", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "تلقائي" to null,
+                            "🌞 فاتح" to false,
+                            "🌙 داكن" to true
+                        ).forEach { (label, value) ->
+                            FilterChip(
+                                selected = darkOverride == value,
+                                onClick  = { Graph.setDarkTheme(value) },
+                                label    = { Text(label, fontSize = 13.sp) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ── قائمة الأقسام ────────────────────────────────────────
             val buttons = listOf(
                 "🏪 متجر Mimo"         to SettingsDestination.STORE,
                 "💧 اشرب ماء"          to SettingsDestination.WATER,
@@ -56,6 +89,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "🌙 تتبع النوم"          to SettingsDestination.SLEEP,
                 "💌 العبارات المخصصة"   to SettingsDestination.CUSTOM_PHRASES,
                 "📊 سجل النقاط"         to SettingsDestination.POINTS_HISTORY,
+                "🔔 إعدادات التنبيهات"  to SettingsDestination.NOTIF_SETTINGS,
+                "ℹ️ عن Mimo"            to SettingsDestination.ABOUT,
             )
             buttons.forEach { (label, d) ->
                 OutlinedButton(onClick = { dest = d }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
