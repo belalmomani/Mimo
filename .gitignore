@@ -1,10 +1,28 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
+# Android build outputs
 /build
-/captures
-.externalNativeBuild
-.cxx
+/app/build
+*.apk
+*.aab
+*.aar
+
+# Gradle
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# Local config (لا ترفعه — يحتوي مسار SDK على جهازك)
 local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keystore (لا ترفع مفاتيح التوقيع أبداً)
+*.jks
+*.keystore
+
+# Google Services (يُضاف عند الحاجة)
+google-services.json

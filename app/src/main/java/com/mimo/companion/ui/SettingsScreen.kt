@@ -14,7 +14,8 @@ import com.mimo.companion.Graph
 
 enum class SettingsDestination {
     HOME, STORE, WATER, POMODORO, MOOD, QUOTE, SLEEP,
-    CUSTOM_PHRASES, POINTS_HISTORY, NOTIF_SETTINGS, ABOUT
+    CUSTOM_PHRASES, POINTS_HISTORY, NOTIF_SETTINGS, ABOUT,
+    VOICE_SETTINGS, AI_SETTINGS, ADMIN
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +35,9 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsDestination.POINTS_HISTORY  -> { PointsHistoryScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.NOTIF_SETTINGS  -> { NotificationSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.ABOUT           -> { AboutScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.VOICE_SETTINGS  -> { VoiceSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.AI_SETTINGS     -> { AiSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.ADMIN           -> { AdminScreen(onBack = { dest = SettingsDestination.HOME }); return }
         else -> {}
     }
 
@@ -90,6 +94,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "💌 العبارات المخصصة"   to SettingsDestination.CUSTOM_PHRASES,
                 "📊 سجل النقاط"         to SettingsDestination.POINTS_HISTORY,
                 "🔔 إعدادات التنبيهات"  to SettingsDestination.NOTIF_SETTINGS,
+                "🔊 الأصوات المخصصة"    to SettingsDestination.VOICE_SETTINGS,
+                "🤖 الذكاء الاصطناعي"   to SettingsDestination.AI_SETTINGS,
+                "🛡️ لوحة التحكم"        to SettingsDestination.ADMIN,
                 "ℹ️ عن Mimo"            to SettingsDestination.ABOUT,
             )
             buttons.forEach { (label, d) ->

@@ -31,7 +31,10 @@ android {
 
     kotlinOptions { jvmTarget = "11" }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true   // يولّد BuildConfig.VERSION_NAME وغيرها
+    }
 }
 
 dependencies {

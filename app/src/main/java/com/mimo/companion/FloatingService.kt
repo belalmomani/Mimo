@@ -42,6 +42,7 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         Graph.init(this)
+        Graph.isServiceRunning = true
         startForeground(1, buildNotification())
         showOverlay()
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
@@ -104,6 +105,7 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
 
     override fun onDestroy() {
         super.onDestroy()
+        Graph.isServiceRunning = false
         composeView?.let { Graph.windowManager.removeView(it) }
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         _viewModelStore.clear()

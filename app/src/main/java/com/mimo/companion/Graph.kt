@@ -63,6 +63,12 @@ object Graph {
     var isFirstLaunch: Boolean = false
         private set
 
+    // هل الخدمة تعمل حالياً (لـ AccessibilityService)
+    var isServiceRunning: Boolean = false
+
+    // هل Screen Reader مفعّل
+    var screenReaderEnabled: Boolean = false
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true
