@@ -23,15 +23,16 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
 
-      # ── 3. منح صلاحية التنفيذ لـ Gradle ────────────────────────────
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      # ── 3. إعداد Gradle 8.9 (لا نعتمد على gradle-wrapper.jar) ───────
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       # ── 4. بناء APK (Debug) ─────────────────────────────────────────
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       # ── 5. رفع APK كـ artifact (صالح 7 أيام) ───────────────────────
       - name: Upload Debug APK
