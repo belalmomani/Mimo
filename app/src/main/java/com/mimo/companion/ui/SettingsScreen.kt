@@ -1,12 +1,17 @@
 package com.mimo.companion.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,7 +20,7 @@ import com.mimo.companion.Graph
 enum class SettingsDestination {
     HOME, STORE, WATER, POMODORO, MOOD, QUOTE, SLEEP,
     CUSTOM_PHRASES, POINTS_HISTORY, NOTIF_SETTINGS, ABOUT,
-    VOICE_SETTINGS, AI_SETTINGS, ADMIN
+    VOICE_SETTINGS, AI_SETTINGS, ADMIN, COMPANION
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,9 +43,12 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsDestination.VOICE_SETTINGS  -> { VoiceSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.AI_SETTINGS     -> { AiSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.ADMIN           -> { AdminScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.COMPANION       -> { MimoCompanionScreen(onBack = { dest = SettingsDestination.HOME }); return }
         else -> {}
     }
 
+    val ctx = LocalContext.current
+    var showA11yDisclosure by remember { mutableStateOf(false) }
     val darkOverride by Graph.darkThemeOverride
 
     Scaffold(
@@ -51,7 +59,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // ── رصيد النقاط ─────────────────────────────────────────
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -83,6 +91,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            // ── زر المرافق العاطفي (بارز) ───────────────────────────
+            Button(
+                onClick = { dest = SettingsDestination.COMPANION },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Text("🌸 تحدّث مع Mimo", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+
             // ── قائمة الأقسام ────────────────────────────────────────
             val buttons = listOf(
                 "🏪 متجر Mimo"         to SettingsDestination.STORE,
@@ -104,6 +123,52 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Text(label, fontSize = 16.sp)
                 }
             }
+
+            // ── زر تفعيل Screen Reader ───────────────────────────────
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            OutlinedButton(
+                onClick = { showA11yDisclosure = true },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                )
+            ) {
+                Text("♿ تفعيل Screen Reader (إعدادات إمكانية الوصول)", fontSize = 14.sp)
+            }
+            Text(
+                text = "ابحث عن \"Mimo\" في قائمة إمكانية الوصول وفعّله للسماح لـ Mimo بمراقبة الشاشة",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
+            Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showA11yDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showA11yDisclosure = false },
+            title = { Text("إفصاح عن استخدام خدمة إمكانية الوصول") },
+            text = {
+                Text(
+                    "تتيح هذه الميزة (اختيارية) لـ Mimo معرفة اسم التطبيق المفتوح حالياً فقط " +
+                    "ليعلّق عليه بعبارة ودّية (مثل يوتيوب أو واتساب).\n\n" +
+                    "• لا نقرأ نصوص الشاشة ولا الرسائل ولا كلمات المرور.\n" +
+                    "• لا نجمع هذه المعلومات ولا نخزّنها ولا نرسلها لأي جهة.\n" +
+                    "• يمكنك إيقافها في أي وقت من إعدادات إمكانية الوصول.\n\n" +
+                    "هل توافق على المتابعة؟"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showA11yDisclosure = false
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                }) { Text("أوافق") }
+            },
+            dismissButton = { TextButton(onClick = { showA11yDisclosure = false }) { Text("لا") } }
+        )
     }
 }

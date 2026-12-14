@@ -9,6 +9,9 @@ import android.view.WindowManager
 import androidx.compose.runtime.mutableStateOf
 import com.mimo.companion.ads.RewardedAdProvider
 import com.mimo.companion.ads.StubRewardedAdProvider
+import com.mimo.companion.companion.EmotionalMemory
+import com.mimo.companion.tts.VoiceEvent
+import com.mimo.companion.tts.VoiceProfile
 import com.mimo.companion.domain.custom.CustomPhrase
 import com.mimo.companion.domain.custom.CustomPhraseRepository
 import com.mimo.companion.domain.custom.CustomPhraseStore
@@ -99,14 +102,15 @@ object Graph {
             if (status == TextToSpeech.SUCCESS) tts.language = java.util.Locale("ar")
         }
 
-        pomodoro.onWorkStart = { showScreenComment("ابدأ التركيز الآن، أنت قادر! 💪") }
-        pomodoro.onBreakStart = { showScreenComment("وقت الراحة، خذ نفساً عميقاً 🌿") }
+        pomodoro.onWorkStart = { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.POMODORO_START)) }
+        pomodoro.onBreakStart = { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.POMODORO_BREAK)) }
         pomodoro.onSessionDone = {
-            showScreenComment("أحسنت! أكملت جلسة تركيز كاملة 🎉")
+            showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.POMODORO_DONE))
             fireEvent(PhraseEvent.REMINDER)
         }
 
         AlarmScheduler.scheduleAll(appContext)
+        EmotionalMemory.updateStreak(appContext)
         startScheduleLoop()
     }
 
@@ -133,24 +137,26 @@ object Graph {
     fun onTapped() {
         val custom = customPhrases.pickForTap()
         if (custom != null) presentCustom(custom)
-        else showScreenComment(dialogue.reply().text)
+        else showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.TAP).ifBlank { dialogue.reply().text })
     }
 
     fun onMoodLogged(level: MoodLevel) {
-        val phrase = when (level) {
-            MoodLevel.GREAT    -> "رائع! يوم مميز بانتظارك 😄"
-            MoodLevel.GOOD     -> "جيد جداً، استمر في تألقك 🙂"
-            MoodLevel.OKAY     -> "يوم عادي، وهذا مقبول تماماً 😐"
-            MoodLevel.TIRED    -> "خذ قسطاً من الراحة 😴"
-            MoodLevel.STRESSED -> "تنفّس ببطء، كل شيء سيكون بخير 😟"
-            MoodLevel.SAD      -> "أنا هنا معك، الغد أفضل 😢"
+        val event = when (level) {
+            MoodLevel.GREAT    -> VoiceEvent.MOOD_GREAT
+            MoodLevel.GOOD     -> VoiceEvent.MOOD_GOOD
+            MoodLevel.OKAY     -> VoiceEvent.MOOD_OKAY
+            MoodLevel.TIRED    -> VoiceEvent.MOOD_TIRED
+            MoodLevel.STRESSED -> VoiceEvent.MOOD_STRESSED
+            MoodLevel.SAD      -> VoiceEvent.MOOD_SAD
         }
-        showScreenComment(phrase)
+        EmotionalMemory.setLastMood(appContext, level.name)
+        showScreenComment(VoiceProfile.getText(appContext, event))
     }
 
     fun onWaterDrunk(current: Int, goal: Int) {
-        val phrase = if (current >= goal) "أحسنت! وصلت لهدف الماء اليومي 💧🎉"
-                     else "كوب ${current} من ${goal}، استمر! 💧"
+        val event = if (current >= goal) VoiceEvent.WATER_GOAL else VoiceEvent.WATER
+        val base = VoiceProfile.getText(appContext, event)
+        val phrase = if (current < goal) "$base ($current/$goal)" else base
         showScreenComment(phrase)
     }
 
@@ -182,17 +188,17 @@ object Graph {
 
                 // Sleep tracker
                 if (h == sleep.bedtimeHour && m == sleep.bedtimeMin) {
-                    withContext(Dispatchers.Main) { showScreenComment("حان وقت النوم 🌙") }
+                    withContext(Dispatchers.Main) { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.SLEEP_BED)) }
                     NotificationHelper.notifySleepBedtime(appContext)
                 }
                 if (h == sleep.wakeHour && m == sleep.wakeMin) {
-                    withContext(Dispatchers.Main) { showScreenComment("صباح الخير! ☀️") }
+                    withContext(Dispatchers.Main) { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.SLEEP_WAKE)) }
                     NotificationHelper.notifySleepWakeup(appContext)
                 }
 
                 // Mood reminder 20:00
                 if (h == 20 && m == 0 && !mood.loggedToday()) {
-                    withContext(Dispatchers.Main) { showScreenComment("كيف حالك اليوم؟ 😊") }
+                    withContext(Dispatchers.Main) { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.MOOD_REMINDER)) }
                     NotificationHelper.notifyMoodReminder(appContext)
                 }
 
@@ -209,7 +215,7 @@ object Graph {
                 if (h in 8..21 && m == 0 && !water.goalReached()) {
                     val pct = (water.glasses.value * 100.0 / water.dailyGoal).roundToInt()
                     withContext(Dispatchers.Main) {
-                        showScreenComment("لا تنسَ شرب الماء! أنجزت $pct% 💧")
+                        showScreenComment("${VoiceProfile.getText(appContext, VoiceEvent.WATER)} ($pct%)")
                     }
                     NotificationHelper.notifyWater(appContext, water.glasses.value, water.dailyGoal)
                 }

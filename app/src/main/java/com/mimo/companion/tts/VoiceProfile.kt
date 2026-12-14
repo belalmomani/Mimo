@@ -22,6 +22,7 @@ enum class VoiceEvent {
     SLEEP_WAKE,    // وقت الاستيقاظ
     MORNING,       // اقتباس الصباح
     REMINDER,      // تذكير عام
+    MOOD_REMINDER, // تذكير المزاج المسائي
     AI_REPLY,      // رد الذكاء الاصطناعي
 }
 
@@ -47,6 +48,7 @@ object VoiceProfile {
         VoiceEvent.SLEEP_WAKE     to "صباح الخير! يوم جديد مليء بالفرص.",
         VoiceEvent.MORNING        to "اقتباس صباح اليوم:",
         VoiceEvent.REMINDER       to "لا تنسَ، أنا هنا معك دائماً.",
+        VoiceEvent.MOOD_REMINDER  to "كيف حالك اليوم؟ 😊",
         VoiceEvent.AI_REPLY       to "",   // يُملأ ديناميكياً
     )
 

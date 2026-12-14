@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.mimo.companion.companion.EmotionalMemory
 import com.mimo.companion.ui.OnboardingScreen
 import com.mimo.companion.ui.SettingsScreen
 
@@ -70,8 +71,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MimoRoot(onStartService: () -> Unit, onStopService: () -> Unit) {
     var onboardingDone by remember { mutableStateOf(!Graph.isFirstLaunch) }
+    var nameAsked by remember { mutableStateOf(EmotionalMemory.getUserName(Graph.appContext).isNotBlank() || !Graph.isFirstLaunch) }
     if (!onboardingDone) {
         OnboardingScreen(onFinish = { onboardingDone = true })
+    } else if (!nameAsked) {
+        NamePromptScreen(onDone = { nameAsked = true })
     } else {
         MimoHome(onStartService = onStartService, onStopService = onStopService)
     }
@@ -109,5 +113,38 @@ private fun MimoHome(onStartService: () -> Unit, onStopService: () -> Unit) {
                 Text("⚙️ الإعدادات والمتجر", fontSize = 16.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun NamePromptScreen(onDone: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("🌸", fontSize = 56.sp)
+        Spacer(Modifier.height(16.dp))
+        Text("ما اسمك؟", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("حتى أناديك به وأكون قريباً منك", fontSize = 14.sp)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            singleLine = true,
+            placeholder = { Text("اكتب اسمك...") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = {
+                if (name.isNotBlank()) EmotionalMemory.setUserName(Graph.appContext, name.trim())
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text("متابعة", fontSize = 16.sp) }
+        TextButton(onClick = onDone) { Text("تخطّي") }
     }
 }

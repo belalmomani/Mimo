@@ -35,6 +35,7 @@ private fun VoiceEvent.arabicName() = when (this) {
     VoiceEvent.SLEEP_WAKE     -> "☀️ وقت الاستيقاظ"
     VoiceEvent.MORNING        -> "✨ اقتباس الصباح"
     VoiceEvent.REMINDER       -> "🔔 تذكير عام"
+    VoiceEvent.MOOD_REMINDER  -> "😊 تذكير المزاج"
     VoiceEvent.AI_REPLY       -> "🤖 رد الذكاء الاصطناعي"
 }
 

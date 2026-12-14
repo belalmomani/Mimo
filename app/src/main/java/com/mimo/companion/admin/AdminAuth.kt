@@ -11,8 +11,8 @@ import android.content.Context
 object AdminAuth {
 
     // ← ضع إيميلك وباسوردك هنا قبل البناء
-    private const val ADMIN_EMAIL    = "admin@mimo.app"
-    private const val ADMIN_PASSWORD = "Mimo@2024#Admin"
+    private const val ADMIN_EMAIL    = "bilalalmomani90@gmail.com"
+    private const val ADMIN_PASSWORD = "Ss12345678@"
 
     private const val PREFS     = "mimo_admin"
     private const val KEY_SESS  = "session_token"
