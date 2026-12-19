@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun FloatingOverlay(bubbleText: String, isBubbleVisible: Boolean, activeShapeId: String = "s01", expression: String = "neutral", onTap: () -> Unit) {
+fun FloatingOverlay(bubbleText: String, isBubbleVisible: Boolean, activeShapeId: String = "s01", expression: String = "neutral", sizeDp: Int = 96, alpha: Float = 1f, onLongPress: () -> Unit = {}, onTap: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(
             visible = isBubbleVisible,
@@ -39,6 +39,6 @@ fun FloatingOverlay(bubbleText: String, isBubbleVisible: Boolean, activeShapeId:
             }
         }
         Spacer(Modifier.height(4.dp))
-        MimoCharacter(expression = expression, shapeId = activeShapeId, onTap = onTap)
+        MimoCharacter(expression = expression, shapeId = activeShapeId, size = sizeDp.dp, alpha = alpha, onLongPress = onLongPress, onTap = onTap)
     }
 }

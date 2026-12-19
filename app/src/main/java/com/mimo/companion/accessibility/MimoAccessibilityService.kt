@@ -32,6 +32,12 @@ class MimoAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         val now = System.currentTimeMillis()
 
+        // إخفاء ميمو تلقائياً أثناء الفيديو والألعاب، وإعادته عند مغادرتها
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pkg != "com.mimo.companion" && !pkg.contains("systemui") && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) {
+            Graph.autoHidden.value = Graph.autoHideEnabled && isImmersive(pkg)
+        }
+
         when (event.eventType) {
 
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
@@ -61,6 +67,12 @@ class MimoAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    private fun isImmersive(pkg: String): Boolean =
+        pkg.contains("netflix") || pkg.contains("youtube") || pkg.contains("vlc") || pkg.contains("mxtech") ||
+        pkg.contains("shahid") || pkg.contains("twitch") || pkg.contains("disney") || pkg.contains("primevideo") ||
+        pkg.contains("supercell") || pkg.contains("pubg") || pkg.contains("tencent") || pkg.contains("roblox") ||
+        pkg.contains("activision") || pkg.contains("garena") || pkg.contains("mojang") || pkg.contains("game")
 
     /** تعليق بناءً على اسم حزمة التطبيق */
     private fun appComment(pkg: String): String = when {

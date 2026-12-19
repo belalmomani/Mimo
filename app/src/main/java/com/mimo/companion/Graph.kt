@@ -58,6 +58,15 @@ object Graph {
     // null = تلقائي (يتبع النظام), true = داكن, false = فاتح
     val darkThemeOverride = mutableStateOf<Boolean?>(null)
 
+    // ── مظهر ميمو العائم ────────────────────────────────────────────
+    val charSizeDp = mutableStateOf(96)
+    val charAlpha = mutableStateOf(1f)
+    /** إخفاء يدوي مؤقت */
+    val manuallyHidden = mutableStateOf(false)
+    /** إخفاء تلقائي أثناء الفيديو/الألعاب (يتطلب تفعيل قارئ الشاشة) */
+    val autoHidden = mutableStateOf(false)
+    var autoHideEnabled: Boolean = true
+
     var layoutParams: WindowManager.LayoutParams? = null
     var posX = 0; var posY = 0
 
@@ -90,6 +99,10 @@ object Graph {
         isFirstLaunch = !prefs.getBoolean("onboarding_done", false)
         if (isFirstLaunch) prefs.edit().putBoolean("onboarding_done", true).apply()
 
+        charSizeDp.value = prefs.getInt("char_size", 96)
+        charAlpha.value = prefs.getFloat("char_alpha", 1f)
+        autoHideEnabled = prefs.getBoolean("auto_hide", true)
+
         // استعادة إعداد الثيم المحفوظ
         val themeVal = prefs.getInt("theme_override", -1)
         darkThemeOverride.value = when (themeVal) { 0 -> false; 1 -> true; else -> null }
@@ -113,7 +126,15 @@ object Graph {
         com.mimo.companion.prayer.PrayerScheduler.scheduleNext(appContext)
         com.mimo.companion.habits.HabitScheduler.scheduleAll(appContext)
         com.mimo.companion.activity.StepTracker.start(appContext)
+        val away = EmotionalMemory.daysAway(appContext)
         EmotionalMemory.updateStreak(appContext)
+        if (away >= 2) scope.launch {
+            delay(4000)
+            withContext(Dispatchers.Main) {
+                express("sad", 6000)
+                showScreenComment("اشتقت لك! غبت $away أيام، كيف كانت أيامك؟")
+            }
+        }
         startScheduleLoop()
     }
 
@@ -121,6 +142,50 @@ object Graph {
         darkThemeOverride.value = value
         val prefs = appContext.getSharedPreferences("mimo_app", android.content.Context.MODE_PRIVATE)
         prefs.edit().putInt("theme_override", when (value) { false -> 0; true -> 1; else -> -1 }).apply()
+    }
+
+    fun setCharSize(dp: Int) {
+        charSizeDp.value = dp.coerceIn(56, 160)
+        appContext.getSharedPreferences("mimo_app", Context.MODE_PRIVATE).edit().putInt("char_size", charSizeDp.value).apply()
+    }
+    fun setCharAlpha(a: Float) {
+        charAlpha.value = a.coerceIn(0.3f, 1f)
+        appContext.getSharedPreferences("mimo_app", Context.MODE_PRIVATE).edit().putFloat("char_alpha", charAlpha.value).apply()
+    }
+    fun setAutoHide(v: Boolean) {
+        autoHideEnabled = v
+        if (!v) autoHidden.value = false
+        appContext.getSharedPreferences("mimo_app", Context.MODE_PRIVATE).edit().putBoolean("auto_hide", v).apply()
+    }
+
+    private var hideJob: kotlinx.coroutines.Job? = null
+    /** يخفي ميمو لعدد من الدقائق ثم يعيده تلقائياً. 0 = إعادة فورية */
+    fun hideFor(minutes: Int) {
+        hideJob?.cancel()
+        if (minutes <= 0) { manuallyHidden.value = false; return }
+        manuallyHidden.value = true
+        hideJob = scope.launch(Dispatchers.Main) { delay(minutes * 60_000L); manuallyHidden.value = false }
+    }
+
+    /** يُلصق النافذة بأقرب حافة أفقية بحركة قصيرة */
+    fun snapToEdge(view: android.view.View, params: WindowManager.LayoutParams) {
+        val screenW = appContext.resources.displayMetrics.widthPixels
+        val w = view.width.takeIf { it > 0 } ?: return
+        val target = if (params.x + w / 2 < screenW / 2) 0 else screenW - w
+        val anim = android.animation.ValueAnimator.ofInt(params.x, target).apply {
+            duration = 180
+            addUpdateListener {
+                params.x = it.animatedValue as Int
+                try { windowManager.updateViewLayout(view, params) } catch (_: Exception) {}
+            }
+            doOnEndSave(params)
+        }
+        anim.start()
+    }
+    private fun android.animation.ValueAnimator.doOnEndSave(params: WindowManager.LayoutParams) {
+        addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: android.animation.Animator) { savePosition(params.x, params.y) }
+        })
     }
 
     // ── موضع النافذة العائمة ───────────────────────────────────────
@@ -249,6 +314,23 @@ object Graph {
                         showScreenComment("\"${q.text}\" — ${q.author}")
                     }
                     NotificationHelper.notifyDailyQuote(appContext, "\"${q.text}\" — ${q.author}")
+                }
+
+                // متابعة الأحداث التي ذكرها المستخدم (امتحان، موعد...) — مرة واحدة لكل حدث
+                if (h in 9..21 && !com.mimo.companion.quiet.QuietHours.isQuietNow(appContext)) {
+                    com.mimo.companion.companion.MemoryFacts.due(appContext).firstOrNull()?.let { f ->
+                        com.mimo.companion.companion.MemoryFacts.markAsked(appContext, f.id)
+                        withContext(Dispatchers.Main) { express("curious", 7000); showScreenComment("كيف كان الأمر؟ ذكرتَ: «${f.text.take(60)}»") }
+                    }
+                }
+                // التقرير الأسبوعي: الجمعة 18:00 مرة واحدة
+                if (cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY && h == 18 && m == 0 &&
+                    !com.mimo.companion.companion.WeeklyReport.alreadySent(appContext)) {
+                    com.mimo.companion.companion.WeeklyReport.markSent(appContext)
+                    val text = com.mimo.companion.companion.WeeklyReport.generate(appContext)
+                    NotificationHelper.notifyWeeklyReport(appContext, text)
+                    if (!com.mimo.companion.quiet.QuietHours.isQuietNow(appContext))
+                        withContext(Dispatchers.Main) { express("happy", 6000); showScreenComment("جاهز تقريرك الأسبوعي! افتح محادثتي لتراه") }
                 }
 
                 // تذكير الحركة (اختياري): لا نفترض الجلوس، فقط نقترح بلطف عند غياب بيانات حركة

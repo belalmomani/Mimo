@@ -38,6 +38,13 @@ object EmotionalMemory {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt("streak", 0)
 
+    /** كم يوماً غاب المستخدم قبل هذه الجلسة (0 = كان هنا اليوم أو أمس). يُستدعى قبل updateStreak. */
+    fun daysAway(ctx: Context): Int {
+        val last = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_active_day", 0L)
+        if (last == 0L) return 0
+        return ((todayMillis() - last) / 86_400_000L).toInt().coerceAtLeast(0)
+    }
+
     fun updateStreak(ctx: Context) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val lastDay = prefs.getLong("last_active_day", 0L)

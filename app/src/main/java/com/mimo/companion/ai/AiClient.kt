@@ -39,6 +39,9 @@ object AiClient {
     ): Result<String> = withContext(Dispatchers.IO) {
 
         val key = AiKeyManager.activeKey(ctx)
+        // لا مفتاح خاص بالمستخدم + خادم وسيط مضبوط => نستخدم الخادم (المفتاح عليه لا في التطبيق)
+        if (AiKeyManager.getUserKey(ctx).isBlank() && com.mimo.companion.BuildConfig.PROXY_URL.isNotBlank())
+            return@withContext viaProxy(ctx, userMessage, systemPrompt, history, maxTokens, temperature)
         if (!AiKeyManager.canUse(ctx)) return@withContext Result.failure(
             Exception("limit_reached:${AiKeyManager.FREE_DAILY_LIMIT}")
         )
@@ -87,6 +90,40 @@ object AiClient {
             Result.failure(e)
         }
     }
+
+    private fun installId(ctx: Context): String {
+        val p = ctx.getSharedPreferences("mimo_ai_proxy", Context.MODE_PRIVATE)
+        return p.getString("id", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("id", it).apply() }
+    }
+
+    private fun viaProxy(
+        ctx: Context, userMessage: String, systemPrompt: String,
+        history: List<ChatMessage>, maxTokens: Int, temperature: Double
+    ): Result<String> = try {
+        val messages = JSONArray().apply {
+            put(JSONObject().apply { put("role", "system"); put("content", systemPrompt) })
+            history.takeLast(10).forEach { put(JSONObject().apply { put("role", it.role); put("content", it.content) }) }
+            put(JSONObject().apply { put("role", "user"); put("content", userMessage) })
+        }
+        val body = JSONObject().apply { put("messages", messages); put("max_tokens", maxTokens); put("temperature", temperature) }
+        val conn = (URL(com.mimo.companion.BuildConfig.PROXY_URL.trimEnd('/') + "/chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("X-Install-Id", installId(ctx))
+            connectTimeout = 15_000; readTimeout = 30_000; doOutput = true
+            outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        conn.disconnect()
+        when {
+            code == 429 -> Result.failure(Exception("limit_reached:15"))
+            code !in 200..299 -> Result.failure(Exception("api_error:$code"))
+            else -> JSONObject(text).optString("reply").trim().let {
+                if (it.isBlank()) Result.failure(Exception("empty_reply")) else Result.success(it)
+            }
+        }
+    } catch (e: Exception) { Result.failure(e) }
 
     suspend fun chat(
         ctx: Context,

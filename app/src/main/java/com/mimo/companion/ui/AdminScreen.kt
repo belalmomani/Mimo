@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mimo.companion.admin.AdminAuth
+import kotlinx.coroutines.launch
 import com.mimo.companion.admin.AdminKey
 import com.mimo.companion.admin.AdminKeyStore
 
@@ -36,6 +37,7 @@ fun AdminScreen(onBack: () -> Unit) {
 @Composable
 private fun AdminLoginScreen(onLogin: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var email    by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error    by remember { mutableStateOf("") }
@@ -79,11 +81,10 @@ private fun AdminLoginScreen(onLogin: () -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = {
-                    if (AdminAuth.login(email, password)) {
-                        AdminAuth.saveSession(ctx)
-                        onLogin()
-                    } else {
-                        error = "❌ بيانات الدخول غير صحيحة"
+                    scope.launch {
+                        val ok = AdminAuth.login(email, password) || AdminAuth.loginRemote(email, password)
+                        if (ok) { AdminAuth.saveSession(ctx); onLogin() }
+                        else error = "❌ بيانات الدخول غير صحيحة (أو الخادم غير متاح)"
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp)

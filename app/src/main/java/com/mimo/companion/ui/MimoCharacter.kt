@@ -80,6 +80,8 @@ fun MimoCharacter(
     expression: String = "neutral",
     shapeId: String = "s01",
     size: Dp = 96.dp,
+    alpha: Float = 1f,
+    onLongPress: () -> Unit = {},
     onTap: () -> Unit = {}
 ) {
     val baseIndex = faceIndexOf(shapeId)
@@ -122,8 +124,8 @@ fun MimoCharacter(
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer { translationY = floatY.value * density }
-            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) }
+            .graphicsLayer { translationY = floatY.value * density; this.alpha = alpha }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
     ) {
         Crossfade(targetState = shown, animationSpec = tween(90), label = "face") { idx ->
             Image(

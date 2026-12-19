@@ -32,6 +32,8 @@ import com.mimo.companion.ai.AiKeyManager
 import com.mimo.companion.companion.ChatMessage
 import com.mimo.companion.companion.CompanionPersonality
 import com.mimo.companion.companion.EmotionalMemory
+import com.mimo.companion.companion.MemoryFacts
+import com.mimo.companion.companion.WeeklyReport
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -54,6 +56,10 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
     var showClearDialog by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
     var nameInput by remember { mutableStateOf("") }
+    var showMemory by remember { mutableStateOf(false) }
+    var facts by remember { mutableStateOf(MemoryFacts.all(ctx)) }
+    var reportText by remember { mutableStateOf<String?>(null) }
+    var reportLoading by remember { mutableStateOf(false) }
 
     val userName = remember { mutableStateOf(EmotionalMemory.getUserName(ctx)) }
     val messages = remember { mutableStateListOf<ChatMessage>().also { list ->
@@ -80,6 +86,8 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
         val userMsg = ChatMessage(role = "user", content = text)
         messages.add(userMsg)
         EmotionalMemory.addChatMessage(ctx, userMsg)
+        val captured = MemoryFacts.extract(ctx, text)
+        if (captured != null) facts = MemoryFacts.all(ctx)
         isLoading = true
 
         scope.launch {
@@ -98,7 +106,10 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
                 }
             }
 
-            val assistantMsg = ChatMessage(role = "assistant", content = replyText)
+            val assistantMsg = ChatMessage(
+                role = "assistant",
+                content = if (captured != null && result.isSuccess) replyText + "\n\n(سأسألك عن هذا لاحقاً 🧠)" else replyText
+            )
             messages.add(assistantMsg)
             EmotionalMemory.addChatMessage(ctx, assistantMsg)
             remaining.value = AiKeyManager.remainingFree(ctx)
@@ -140,6 +151,11 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
                     TextButton(onClick = { nameInput = userName.value; showNameDialog = true }) {
                         Text("👤", fontSize = 20.sp)
                     }
+                    TextButton(onClick = { facts = MemoryFacts.all(ctx); showMemory = true }) { Text("🧠", fontSize = 18.sp) }
+                    TextButton(onClick = {
+                        reportLoading = true; reportText = ""
+                        scope.launch { reportText = WeeklyReport.generate(ctx); reportLoading = false }
+                    }) { Text("📊", fontSize = 18.sp) }
                     // زر الإبلاغ عن رد غير مناسب (مطلوب لسياسة المحتوى المولَّد بالذكاء الاصطناعي)
                     TextButton(onClick = {
                         val last = messages.lastOrNull { it.role == "assistant" }?.content ?: ""
@@ -250,6 +266,35 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
     }
 
     // ── Dialogs ──────────────────────────────────────────────────
+    if (showMemory) {
+        AlertDialog(
+            onDismissRequest = { showMemory = false },
+            title = { Text("🧠 ما يتذكره ميمو") },
+            text = {
+                if (facts.isEmpty()) Text("لا شيء بعد. إذا قلت مثلاً «عندي امتحان غداً» سأتذكره وأسألك عنه. بياناتك هنا محلية وتستطيع حذفها.")
+                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    facts.forEach { f ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(f.text, Modifier.weight(1f), fontSize = 13.sp)
+                            TextButton(onClick = { MemoryFacts.delete(ctx, f.id); facts = MemoryFacts.all(ctx) }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMemory = false }) { Text("إغلاق") } },
+            dismissButton = { if (facts.isNotEmpty()) TextButton(onClick = { MemoryFacts.clear(ctx); facts = emptyList() }) { Text("مسح الكل") } }
+        )
+    }
+
+    reportText?.let { t ->
+        AlertDialog(
+            onDismissRequest = { if (!reportLoading) reportText = null },
+            title = { Text("📊 تقريرك الأسبوعي") },
+            text = { if (reportLoading) CircularProgressIndicator() else Text(t, fontSize = 14.sp, lineHeight = 22.sp) },
+            confirmButton = { TextButton(onClick = { reportText = null }, enabled = !reportLoading) { Text("إغلاق") } }
+        )
+    }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },

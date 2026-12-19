@@ -12,8 +12,10 @@ android {
         applicationId = "com.mimo.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "1.0.33"
+        versionCode = 35
+        versionName = "1.0.35"
+        // رابط الخادم الوسيط (اختياري): -PmimoProxyUrl=... أو متغير بيئة ORG_GRADLE_PROJECT_mimoProxyUrl
+        buildConfigField("String", "PROXY_URL", "\"${(project.findProperty("mimoProxyUrl") as String?) ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

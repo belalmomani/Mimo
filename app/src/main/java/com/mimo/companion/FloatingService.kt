@@ -62,13 +62,22 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
                 val isBubbleVisible by Graph.isBubbleVisible
                 val activeShapeId by Graph.storeRepo.activeShapeId.collectAsState()
                 val expression by Graph.characterExpression
-                FloatingOverlay(
-                    bubbleText = bubbleText,
-                    isBubbleVisible = isBubbleVisible,
-                    activeShapeId = activeShapeId,
-                    expression = expression,
-                    onTap = { Graph.onTapped() }
-                )
+                val sizeDp by Graph.charSizeDp
+                val alpha by Graph.charAlpha
+                val hiddenManual by Graph.manuallyHidden
+                val hiddenAuto by Graph.autoHidden
+                if (!hiddenManual && !hiddenAuto) {
+                    FloatingOverlay(
+                        bubbleText = bubbleText,
+                        isBubbleVisible = isBubbleVisible,
+                        activeShapeId = activeShapeId,
+                        expression = expression,
+                        sizeDp = sizeDp,
+                        alpha = alpha,
+                        onLongPress = { Graph.hideFor(30) },
+                        onTap = { Graph.onTapped() }
+                    )
+                }
             }
         }
 
@@ -96,6 +105,7 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
                         Graph.savePosition(params.x, params.y)
+                        Graph.snapToEdge(view, params)
                         dragging = false
                         true
                     } else false

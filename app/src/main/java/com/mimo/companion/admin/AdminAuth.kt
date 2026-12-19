@@ -17,8 +17,24 @@ object AdminAuth {
     private const val PREFS     = "mimo_admin"
     private const val KEY_SESS  = "session_token"
 
+    /** دخول محلي — للتجربة في نسخة debug فقط. في release يُحذف الفرع تلقائياً (R8) ولا تبقى البيانات في الـ APK. */
     fun login(email: String, password: String): Boolean =
-        email.trim() == ADMIN_EMAIL && password == ADMIN_PASSWORD
+        com.mimo.companion.BuildConfig.DEBUG && email.trim() == ADMIN_EMAIL && password == ADMIN_PASSWORD
+
+    /** دخول عبر الخادم الوسيط (الإيميل وكلمة المرور أسرار على الخادم). */
+    suspend fun loginRemote(email: String, password: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val base = com.mimo.companion.BuildConfig.PROXY_URL
+        if (base.isBlank()) return@withContext false
+        try {
+            val conn = (java.net.URL(base.trimEnd('/') + "/admin/login").openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 15_000; readTimeout = 20_000
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                outputStream.use { it.write(org.json.JSONObject().put("email", email).put("password", password).toString().toByteArray()) }
+            }
+            val ok = conn.responseCode == 200
+            conn.disconnect(); ok
+        } catch (e: Exception) { false }
+    }
 
     fun saveSession(ctx: Context) {
         val token = java.util.UUID.randomUUID().toString()

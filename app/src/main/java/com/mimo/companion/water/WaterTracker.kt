@@ -27,6 +27,10 @@ class WaterTracker(context: Context) {
 
     fun goalReached(): Boolean = _glasses.value >= dailyGoal
 
+    /** عدد أكواب يوم معيّن (للتقارير) */
+    fun glassesOn(c: java.util.Calendar): Int =
+        prefs.getInt("${c.get(java.util.Calendar.YEAR)}_${c.get(java.util.Calendar.DAY_OF_YEAR)}", 0)
+
     private fun todayKey(): String {
         val c = java.util.Calendar.getInstance()
         return "${c.get(java.util.Calendar.YEAR)}_${c.get(java.util.Calendar.DAY_OF_YEAR)}"

@@ -32,6 +32,8 @@ jobs:
 
       # ── 4. بناء APK (Debug) ─────────────────────────────────────────
       - name: Build Debug APK
+        env:
+          ORG_GRADLE_PROJECT_mimoProxyUrl: ${{ secrets.MIMO_PROXY_URL }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       # ── 5. رفع APK كـ artifact (صالح 7 أيام) ───────────────────────

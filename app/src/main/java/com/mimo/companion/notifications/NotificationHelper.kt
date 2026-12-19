@@ -173,6 +173,14 @@ object NotificationHelper {
         show(context, CHANNEL_HABIT, ID_HABIT_BASE + (habitId and 0xFFF), title, message, openMainIntent(context))
     }
 
+    fun notifyWeeklyReport(context: Context, text: String) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(ID_HABIT_BASE - 1, NotificationCompat.Builder(context, CHANNEL_HABIT)
+            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("📊 تقريرك الأسبوعي")
+            .setContentText(text.lineSequence().first()).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openMainIntent(context)).setAutoCancel(true).build())
+    }
+
     // ─── Movement ────────────────────────────────────────────────────────────
     fun notifyMove(context: Context, message: String) {
         show(context, CHANNEL_MOVE, ID_MOVE, "🚶 وقت حركة", message, openMainIntent(context))

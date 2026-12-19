@@ -53,6 +53,7 @@ object CompanionPersonality {
         val sleepContext = "وقت نومه المحدد ${sleep.bedtimeHour}:${"%02d".format(sleep.bedtimeMin)}" +
                            "، واستيقاظه ${sleep.wakeHour}:${"%02d".format(sleep.wakeMin)}."
 
+        val factsContext = MemoryFacts.forPrompt(ctx)
         val noteContext = if (note.isNotBlank()) "ملاحظة شخصية عن المستخدم: $note" else ""
 
         val tierContext = when (AiKeyManager.getTier(ctx)) {
@@ -74,6 +75,7 @@ object CompanionPersonality {
 - $streakContext
 - $noteContext
 - $tierContext
+$factsContext
 
 ## مبادئك الأساسية
 1. **تراعي مشاعره أولاً** — قبل أي نصيحة، اعترف بما يشعر به

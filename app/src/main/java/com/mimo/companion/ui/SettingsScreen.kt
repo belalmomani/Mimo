@@ -20,7 +20,7 @@ import com.mimo.companion.Graph
 enum class SettingsDestination {
     HOME, STORE, WATER, POMODORO, MOOD, QUOTE, SLEEP,
     CUSTOM_PHRASES, POINTS_HISTORY, NOTIF_SETTINGS, ABOUT,
-    VOICE_SETTINGS, AI_SETTINGS, ADMIN, COMPANION, PRAYER, ACTIVITY, HABITS
+    VOICE_SETTINGS, AI_SETTINGS, ADMIN, COMPANION, PRAYER, ACTIVITY, HABITS, APPEARANCE
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,6 +43,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         SettingsDestination.VOICE_SETTINGS  -> { VoiceSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.AI_SETTINGS     -> { AiSettingsScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.ADMIN           -> { AdminScreen(onBack = { dest = SettingsDestination.HOME }); return }
+        SettingsDestination.APPEARANCE      -> { AppearanceScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.PRAYER          -> { PrayerScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.ACTIVITY        -> { ActivityScreen(onBack = { dest = SettingsDestination.HOME }); return }
         SettingsDestination.HABITS          -> { HabitsScreen(onBack = { dest = SettingsDestination.HOME }); return }
@@ -113,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "😊 مزاجي اليومي"       to SettingsDestination.MOOD,
                 "✨ اقتباس اليوم"        to SettingsDestination.QUOTE,
                 "🌙 تتبع النوم"          to SettingsDestination.SLEEP,
+                "🎛️ مظهر ميمو"           to SettingsDestination.APPEARANCE,
                 "🕌 أوقات الصلاة"        to SettingsDestination.PRAYER,
                 "🚶 الحركة والمشي"       to SettingsDestination.ACTIVITY,
                 "📌 عاداتي وتذكيراتي"    to SettingsDestination.HABITS,
