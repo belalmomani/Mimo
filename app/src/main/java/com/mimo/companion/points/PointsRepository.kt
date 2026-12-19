@@ -5,11 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 class PointsRepository(context: Context) {
+
     private val store = PointsStore(context)
+
     private val _balance = MutableStateFlow(store.getBalance())
     val balance: StateFlow<Int> = _balance
+
     private val _transactions = MutableStateFlow(store.getTransactions())
     val transactions: StateFlow<List<PointsTransaction>> = _transactions
+
+    // Mutex-like flag to prevent double debit
     @Volatile private var processing = false
 
     @Synchronized
@@ -17,7 +22,8 @@ class PointsRepository(context: Context) {
         if (amount <= 0) return false
         val newBalance = _balance.value + amount
         store.setBalance(newBalance)
-        store.appendTransaction(PointsTransaction(type, amount, newBalance, note))
+        val tx = PointsTransaction(type = type, amount = amount, balanceAfter = newBalance, note = note)
+        store.appendTransaction(tx)
         _balance.value = newBalance
         _transactions.value = store.getTransactions()
         return true
@@ -33,11 +39,14 @@ class PointsRepository(context: Context) {
         return try {
             val newBalance = current - amount
             store.setBalance(newBalance)
-            store.appendTransaction(PointsTransaction(type, -amount, newBalance, note))
+            val tx = PointsTransaction(type = type, amount = -amount, balanceAfter = newBalance, note = note)
+            store.appendTransaction(tx)
             _balance.value = newBalance
             _transactions.value = store.getTransactions()
             true
-        } finally { processing = false }
+        } finally {
+            processing = false
+        }
     }
 
     fun creditAdReward(adId: String): Boolean {
@@ -54,4 +63,9 @@ class PointsRepository(context: Context) {
     }
 
     fun hasEnough(amount: Int): Boolean = _balance.value >= amount
+
+    fun reload() {
+        _balance.value = store.getBalance()
+        _transactions.value = store.getTransactions()
+    }
 }

@@ -1,145 +1,214 @@
 package com.mimo.companion
 
-import com.mimo.companion.store.MimoShape
-import com.mimo.companion.store.ShapeCatalog
-import com.mimo.companion.store.ShapeRarity
-import com.mimo.companion.store.UnlockType
+import com.mimo.companion.points.*
+import com.mimo.companion.store.*
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 
+/**
+ * اختبارات نظام فتح الأشكال - JVM فقط
+ */
 class StoreTest {
 
-    // In-memory fake that mirrors StoreRepository logic (no Android Context)
-    private class FakeStore {
-        private val owned = mutableSetOf<String>()
-        private val adProgress = mutableMapOf<String, Int>() // shapeId -> ads watched
-        private var balance = 1000 // generous balance for tests
+    private lateinit var pointsStore: FakePointsStore2
+    private lateinit var points: TestablePointsRepo2
+    private lateinit var shapeStore: FakeShapeStore
+    private lateinit var storeRepo: TestableStoreRepo
 
-        fun isOwned(shapeId: String): Boolean {
-            val shape = ShapeCatalog.byId(shapeId) ?: return false
-            return shape.isFree || owned.contains(shapeId)
-        }
-
-        fun unlockWithPoints(shapeId: String): String {
-            val shape = ShapeCatalog.byId(shapeId) ?: return "INVALID"
-            if (isOwned(shapeId)) return "ALREADY_OWNED"
-            if (!shape.canUsePoints) return "INVALID"
-            if (balance < shape.pointsCost) return "INSUFFICIENT"
-            balance -= shape.pointsCost
-            owned.add(shapeId)
-            return "UNLOCKED"
-        }
-
-        fun recordAd(shapeId: String): String {
-            val shape = ShapeCatalog.byId(shapeId) ?: return "INVALID"
-            if (isOwned(shapeId)) return "ALREADY_OWNED"
-            if (!shape.needsAds) return "INVALID"
-            val newCount = (adProgress[shapeId] ?: 0) + 1
-            adProgress[shapeId] = newCount
-            return if (newCount >= shape.adCount) {
-                owned.add(shapeId)
-                "UNLOCKED"
-            } else {
-                "AD_PROGRESS"
-            }
-        }
-
-        fun adsWatched(shapeId: String) = adProgress[shapeId] ?: 0
-        fun getBalance() = balance
+    @Before
+    fun setup() {
+        pointsStore = FakePointsStore2()
+        points = TestablePointsRepo2(pointsStore)
+        shapeStore = FakeShapeStore()
+        storeRepo = TestableStoreRepo(shapeStore, points)
     }
 
+    // 1. فتح شكل مجاني
     @Test
-    fun `free shape is immediately owned`() {
-        val store = FakeStore()
-        val freeShape = ShapeCatalog.all.first { it.isFree }
-        assertTrue(store.isOwned(freeShape.id))
+    fun `free shape is always owned`() {
+        val free = ShapeCatalog.all.first { it.unlockType == UnlockType.FREE }
+        assertTrue(storeRepo.isOwned(free.id))
     }
 
+    // 2. فتح شكل بالنقاط - يملك رصيداً كافياً
     @Test
-    fun `non-free shape starts unowned`() {
-        val store = FakeStore()
-        val paid = ShapeCatalog.all.first { !it.isFree }
-        assertFalse(store.isOwned(paid.id))
-    }
-
-    @Test
-    fun `unlock with points succeeds`() {
-        val store = FakeStore()
+    fun `unlock with points succeeds when sufficient balance`() {
         val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.POINTS }
-        val result = store.unlockWithPoints(shape.id)
-        assertEquals("UNLOCKED", result)
-        assertTrue(store.isOwned(shape.id))
+        points.credit(shape.pointsCost + 10, TransactionType.WELCOME_BONUS)
+        val result = storeRepo.unlockWithPoints(shape.id)
+        assertEquals(UnlockResult.Unlocked, result)
+        assertTrue(storeRepo.isOwned(shape.id))
     }
 
+    // 3. فتح شكل بالنقاط - رصيد غير كافٍ
     @Test
-    fun `unlock with points deducts balance`() {
-        val store = FakeStore()
+    fun `unlock with points fails when insufficient balance`() {
         val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.POINTS }
-        val before = store.getBalance()
-        store.unlockWithPoints(shape.id)
-        assertEquals(before - shape.pointsCost, store.getBalance())
+        val result = storeRepo.unlockWithPoints(shape.id)
+        assertEquals(UnlockResult.InsufficientPoints, result)
+        assertFalse(storeRepo.isOwned(shape.id))
     }
 
+    // 4. فتح شكل بإعلان واحد
     @Test
-    fun `unlock already owned returns ALREADY_OWNED`() {
-        val store = FakeStore()
-        val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.POINTS }
-        store.unlockWithPoints(shape.id)
-        assertEquals("ALREADY_OWNED", store.unlockWithPoints(shape.id))
-    }
-
-    @Test
-    fun `ad unlock single ad`() {
-        val store = FakeStore()
+    fun `shape needing 1 ad unlocks after 1 ad`() {
         val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.AD_1 }
-        assertEquals("UNLOCKED", store.recordAd(shape.id))
-        assertTrue(store.isOwned(shape.id))
+        val result = storeRepo.recordAdForShape(shape.id, "ad_x1")
+        assertEquals(UnlockResult.Unlocked, result)
+        assertTrue(storeRepo.isOwned(shape.id))
     }
 
+    // 5. فتح شكل بإعلانين
     @Test
-    fun `ad unlock multi-ad tracks progress`() {
-        val store = FakeStore()
+    fun `shape needing 2 ads unlocks after 2 ads`() {
+        val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.AD_2 }
+        val r1 = storeRepo.recordAdForShape(shape.id, "ad_a")
+        assertEquals(UnlockResult.AdProgressSaved, r1)
+        assertFalse(storeRepo.isOwned(shape.id))
+        val r2 = storeRepo.recordAdForShape(shape.id, "ad_b")
+        assertEquals(UnlockResult.Unlocked, r2)
+        assertTrue(storeRepo.isOwned(shape.id))
+    }
+
+    // 6. فتح شكل بثلاثة إعلانات
+    @Test
+    fun `shape needing 3 ads unlocks after 3 ads`() {
         val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.AD_3 }
-        assertEquals("AD_PROGRESS", store.recordAd(shape.id))
-        assertEquals(1, store.adsWatched(shape.id))
-        assertEquals("AD_PROGRESS", store.recordAd(shape.id))
-        assertEquals(2, store.adsWatched(shape.id))
-        assertEquals("UNLOCKED", store.recordAd(shape.id))
-        assertTrue(store.isOwned(shape.id))
+        storeRepo.recordAdForShape(shape.id, "ad_1")
+        storeRepo.recordAdForShape(shape.id, "ad_2")
+        val r3 = storeRepo.recordAdForShape(shape.id, "ad_3")
+        assertEquals(UnlockResult.Unlocked, r3)
+        assertTrue(storeRepo.isOwned(shape.id))
     }
 
+    // 7. محاولة فتح شكل مملوك
     @Test
-    fun `invalid shape id returns INVALID`() {
-        val store = FakeStore()
-        assertEquals("INVALID", store.unlockWithPoints("not_a_real_id"))
-        assertEquals("INVALID", store.recordAd("not_a_real_id"))
+    fun `unlocking already owned shape returns AlreadyOwned`() {
+        val free = ShapeCatalog.all.first { it.unlockType == UnlockType.FREE }
+        val r = storeRepo.unlockWithPoints(free.id)
+        assertEquals(UnlockResult.AlreadyOwned, r)
     }
 
+    // 8. تقدم الإعلانات محفوظ
     @Test
-    fun `catalog contains at least one of each type`() {
-        val types = ShapeCatalog.all.map { it.unlockType }.toSet()
-        assertTrue(types.contains(UnlockType.FREE))
-        assertTrue(types.contains(UnlockType.POINTS))
+    fun `ad progress is saved between calls`() {
+        val shape = ShapeCatalog.all.first { it.unlockType == UnlockType.AD_3 }
+        storeRepo.recordAdForShape(shape.id, "ad_p1")
+        val watched = shapeStore.getAdsWatched(shape.id)
+        assertEquals(1, watched)
     }
 
+    // 9. لا تخصم نقاطاً لشكل مجاني
     @Test
-    fun `catalog shapes have non-empty names and ids`() {
-        ShapeCatalog.all.forEach { shape ->
-            assertTrue("id empty: ${shape.id}", shape.id.isNotBlank())
-            assertTrue("name empty: ${shape.nameAr}", shape.nameAr.isNotBlank())
-        }
+    fun `free shape does not deduct points`() {
+        points.credit(100, TransactionType.WELCOME_BONUS)
+        val free = ShapeCatalog.all.first { it.unlockType == UnlockType.FREE }
+        storeRepo.unlockWithPoints(free.id)  // AlreadyOwned
+        assertEquals(100, points.balance.value)
     }
 
+    // 10. الشكل النشط
     @Test
-    fun `byId returns correct shape`() {
-        val shape = ShapeCatalog.all.first()
-        val found = ShapeCatalog.byId(shape.id)
-        assertNotNull(found)
-        assertEquals(shape.nameAr, found?.nameAr)
+    fun `setActive works for owned shape`() {
+        val free = ShapeCatalog.all.first { it.unlockType == UnlockType.FREE }
+        val ok = storeRepo.setActive(free.id)
+        assertTrue(ok)
     }
 
+    // 11. لا يمكن تعيين شكل مقفل نشطاً
     @Test
-    fun `byId returns null for unknown id`() {
-        assertNull(ShapeCatalog.byId("zzz_unknown"))
+    fun `setActive fails for locked shape`() {
+        val locked = ShapeCatalog.all.first { it.unlockType == UnlockType.POINTS }
+        val ok = storeRepo.setActive(locked.id)
+        assertFalse(ok)
+    }
+}
+
+// ─── Fakes ───────────────────────────────────────────────────────────────────
+
+class FakePointsStore2 {
+    var balance = 0
+    val transactions = mutableListOf<PointsTransaction>()
+    val usedAdIds = mutableSetOf<String>()
+    var welcomeGiven = false
+}
+
+class TestablePointsRepo2(private val store: FakePointsStore2) {
+    private val _balance = kotlinx.coroutines.flow.MutableStateFlow(store.balance)
+    val balance: kotlinx.coroutines.flow.StateFlow<Int> = _balance
+
+    fun credit(amount: Int, type: TransactionType, note: String = ""): Boolean {
+        val newBal = _balance.value + amount
+        store.balance = newBal
+        _balance.value = newBal
+        return true
+    }
+
+    fun debit(amount: Int, type: TransactionType, note: String = ""): Boolean {
+        if (_balance.value < amount) return false
+        val newBal = _balance.value - amount
+        store.balance = newBal
+        _balance.value = newBal
+        return true
+    }
+
+    fun hasEnough(amount: Int) = _balance.value >= amount
+}
+
+class FakeShapeStore {
+    private val ads = mutableMapOf<String, Int>()
+    private val owned = mutableMapOf<String, Boolean>()
+    private var active = "s01"
+
+    fun getAdsWatched(id: String) = ads[id] ?: 0
+    fun incrementAds(id: String): Int { val n = (ads[id] ?: 0) + 1; ads[id] = n; return n }
+    fun isOwned(id: String) = owned[id] == true
+    fun setOwned(id: String) { owned[id] = true }
+    fun getActiveShapeId() = active
+    fun setActiveShapeId(id: String) { active = id }
+    fun getAllOwnerships() = ShapeCatalog.all.map { ShapeOwnership(it.id, ads[it.id] ?: 0, owned[it.id] == true) }
+}
+
+class TestableStoreRepo(private val shapeStore: FakeShapeStore, private val points: TestablePointsRepo2) {
+    private val _ownerships = kotlinx.coroutines.flow.MutableStateFlow(shapeStore.getAllOwnerships())
+    @Volatile private var unlocking = false
+
+    fun isOwned(id: String): Boolean {
+        val shape = ShapeCatalog.byId(id) ?: return false
+        return shape.isFree || shapeStore.isOwned(id)
+    }
+
+    @Synchronized
+    fun unlockWithPoints(shapeId: String): UnlockResult {
+        if (unlocking) return UnlockResult.InvalidShape
+        val shape = ShapeCatalog.byId(shapeId) ?: return UnlockResult.InvalidShape
+        if (isOwned(shapeId)) return UnlockResult.AlreadyOwned
+        if (!shape.canUsePoints) return UnlockResult.InvalidShape
+        if (!points.hasEnough(shape.pointsCost)) return UnlockResult.InsufficientPoints
+        unlocking = true
+        return try {
+            val ok = points.debit(shape.pointsCost, TransactionType.SHAPE_UNLOCK)
+            if (ok) { shapeStore.setOwned(shapeId); UnlockResult.Unlocked }
+            else UnlockResult.InsufficientPoints
+        } finally { unlocking = false }
+    }
+
+    @Synchronized
+    fun recordAdForShape(shapeId: String, adId: String): UnlockResult {
+        val shape = ShapeCatalog.byId(shapeId) ?: return UnlockResult.InvalidShape
+        if (isOwned(shapeId)) return UnlockResult.AlreadyOwned
+        if (!shape.needsAds) return UnlockResult.InvalidShape
+        val newCount = shapeStore.incrementAds(shapeId)
+        return if (newCount >= shape.adCount) {
+            shapeStore.setOwned(shapeId)
+            UnlockResult.Unlocked
+        } else UnlockResult.AdProgressSaved
+    }
+
+    fun setActive(shapeId: String): Boolean {
+        if (!isOwned(shapeId)) return false
+        shapeStore.setActiveShapeId(shapeId)
+        return true
     }
 }

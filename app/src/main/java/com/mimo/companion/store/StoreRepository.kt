@@ -10,16 +10,21 @@ sealed class UnlockResult {
     object AlreadyOwned : UnlockResult()
     object Unlocked : UnlockResult()
     object InsufficientPoints : UnlockResult()
-    object AdProgressSaved : UnlockResult()
+    object AdProgressSaved : UnlockResult()   // تقدم محفوظ، لم يفتح بعد
     object InvalidShape : UnlockResult()
 }
 
 class StoreRepository(context: Context, private val points: PointsRepository) {
+
     private val store = ShapeStore(context)
+
     private val _ownerships = MutableStateFlow(store.getAllOwnerships())
     val ownerships: StateFlow<List<ShapeOwnership>> = _ownerships
+
     private val _activeShapeId = MutableStateFlow(store.getActiveShapeId())
     val activeShapeId: StateFlow<String> = _activeShapeId
+
+    // --- Mutex flag
     @Volatile private var unlocking = false
 
     fun isOwned(shapeId: String): Boolean {
@@ -37,12 +42,20 @@ class StoreRepository(context: Context, private val points: PointsRepository) {
         if (isOwned(shapeId)) return UnlockResult.AlreadyOwned
         if (!shape.canUsePoints) return UnlockResult.InvalidShape
         if (!points.hasEnough(shape.pointsCost)) return UnlockResult.InsufficientPoints
+
         unlocking = true
         return try {
-            val ok = points.debit(shape.pointsCost, TransactionType.SHAPE_UNLOCK, "فتح: ${shape.nameAr}")
-            if (ok) { store.setOwned(shapeId); refresh(); UnlockResult.Unlocked }
-            else UnlockResult.InsufficientPoints
-        } finally { unlocking = false }
+            val debited = points.debit(shape.pointsCost, TransactionType.SHAPE_UNLOCK, "فتح: ${shape.nameAr}")
+            if (debited) {
+                store.setOwned(shapeId)
+                refresh()
+                UnlockResult.Unlocked
+            } else {
+                UnlockResult.InsufficientPoints
+            }
+        } finally {
+            unlocking = false
+        }
     }
 
     @Synchronized
@@ -50,11 +63,17 @@ class StoreRepository(context: Context, private val points: PointsRepository) {
         val shape = ShapeCatalog.byId(shapeId) ?: return UnlockResult.InvalidShape
         if (isOwned(shapeId)) return UnlockResult.AlreadyOwned
         if (!shape.needsAds) return UnlockResult.InvalidShape
+
         val newCount = store.incrementAds(shapeId)
         refresh()
+
         return if (newCount >= shape.adCount) {
-            store.setOwned(shapeId); refresh(); UnlockResult.Unlocked
-        } else UnlockResult.AdProgressSaved
+            store.setOwned(shapeId)
+            refresh()
+            UnlockResult.Unlocked
+        } else {
+            UnlockResult.AdProgressSaved
+        }
     }
 
     fun setActive(shapeId: String): Boolean {
@@ -64,5 +83,7 @@ class StoreRepository(context: Context, private val points: PointsRepository) {
         return true
     }
 
-    private fun refresh() { _ownerships.value = store.getAllOwnerships() }
+    private fun refresh() {
+        _ownerships.value = store.getAllOwnerships()
+    }
 }

@@ -1,32 +1,49 @@
 package com.mimo.companion.store
 
 import android.content.Context
+import android.content.SharedPreferences
 
 class ShapeStore(context: Context) {
-    private val prefs = context.getSharedPreferences("mimo_store", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("mimo_shapes", Context.MODE_PRIVATE)
 
-    fun isOwned(id: String): Boolean = prefs.getBoolean("owned_$id", false)
-    fun setOwned(id: String) = prefs.edit().putBoolean("owned_$id", true).apply()
-
-    fun getAdsWatched(id: String): Int = prefs.getInt("ads_$id", 0)
-    fun incrementAds(id: String): Int {
-        val n = getAdsWatched(id) + 1
-        prefs.edit().putInt("ads_$id", n).apply()
-        return n
+    companion object {
+        private const val KEY_ACTIVE = "active_shape"
+        private const val PREFIX_ADS = "ads_"
+        private const val PREFIX_OWNED = "owned_"
+        private const val PREFIX_UNLOCKED_AT = "unlocked_at_"
     }
 
-    fun isAdIdUsed(adId: String): Boolean =
-        prefs.getStringSet("used_ad_ids", emptySet())?.contains(adId) == true
+    fun getActiveShapeId(): String = prefs.getString(KEY_ACTIVE, "s01") ?: "s01"
+    fun setActiveShapeId(id: String) = prefs.edit().putString(KEY_ACTIVE, id).apply()
 
-    fun markAdIdUsed(adId: String) {
-        val set = prefs.getStringSet("used_ad_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
-        set.add(adId)
-        prefs.edit().putStringSet("used_ad_ids", set).apply()
+    fun getAdsWatched(shapeId: String): Int = prefs.getInt("$PREFIX_ADS$shapeId", 0)
+
+    fun incrementAds(shapeId: String): Int {
+        val current = getAdsWatched(shapeId) + 1
+        prefs.edit().putInt("$PREFIX_ADS$shapeId", current).apply()
+        return current
     }
 
-    fun getActiveShapeId(): String = prefs.getString("active", "s01") ?: "s01"
-    fun setActiveShapeId(id: String) = prefs.edit().putString("active", id).apply()
+    fun isOwned(shapeId: String): Boolean = prefs.getBoolean("$PREFIX_OWNED$shapeId", false)
 
-    fun getAllOwnerships(): List<ShapeOwnership> =
-        ShapeCatalog.all.map { ShapeOwnership(it.id, getAdsWatched(it.id), isOwned(it.id)) }
+    fun setOwned(shapeId: String) {
+        prefs.edit()
+            .putBoolean("$PREFIX_OWNED$shapeId", true)
+            .putLong("$PREFIX_UNLOCKED_AT$shapeId", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun getUnlockedAt(shapeId: String): Long = prefs.getLong("$PREFIX_UNLOCKED_AT$shapeId", 0L)
+
+    fun getAllOwnerships(): List<ShapeOwnership> {
+        return ShapeCatalog.all.map { shape ->
+            ShapeOwnership(
+                shapeId = shape.id,
+                adsWatched = getAdsWatched(shape.id),
+                owned = isOwned(shape.id),
+                unlockedAt = getUnlockedAt(shape.id)
+            )
+        }
+    }
 }

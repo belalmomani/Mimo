@@ -1,137 +1,137 @@
 package com.mimo.companion.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mimo.companion.Graph
+import com.mimo.companion.R
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** خريطة ألوان الأشكال — s01 هو اللون الافتراضي */
-fun shapeColor(shapeId: String): Long = when (shapeId) {
-    "s01" -> 0xFF6650A4L  // بنفسجي كلاسيكي
-    "s02" -> 0xFFE91E8CL  // وردي
-    "s03" -> 0xFF29B6F6L  // سماوي
-    "s04" -> 0xFF4CAF50L  // أخضر
-    "s05" -> 0xFFFF9800L  // برتقالي
-    "s06" -> 0xFFE53935L  // أحمر
-    "s07" -> 0xFFFDD835L  // أصفر
-    "s08" -> 0xFF90A4AEL  // فضي
-    "s09" -> 0xFFFFB300L  // ذهبي
-    "s10" -> 0xFF80DEEAL  // كريستال
-    "s11" -> 0xFF7E57C2L  // قمر
-    "s12" -> 0xFFAB47BCL  // نجمة
-    "s13" -> 0xFFFF7043L  // شمس
-    "s14" -> 0xFF1A237EL  // كون
-    "s15" -> 0xFF00BCD4L  // ماسة
-    "s16" -> 0xFF388E3CL  // غابة
-    "s17" -> 0xFF0288D1L  // بحر
-    "s18" -> 0xFFB3E5FCL  // جليد
-    "s19" -> 0xFFDD2C00L  // نار
-    "s20" -> 0xFFFFD700L  // أسطوري
-    else  -> 0xFF6650A4L
+/**
+ * وجه ميمو الحقيقي — مأخوذ من الصورة المرجعية (20 تعبيراً بخلفية شفافة).
+ * face_01 .. face_20 داخل res/drawable-nodpi
+ *
+ * ترتيب الصور كما في اللوحة الأصلية (من اليسار لليمين، من الأعلى للأسفل):
+ *  1 ابتسامة (الأساسي)   2 غمزة سعيدة   3 دهشة صغيرة   4 ماكر      5 حزين
+ *  6 نعسان               7 لسان          8 ضحك          9 مبتسم     10 غاضب
+ * 11 دهشة (فم مفتوح)    12 نظرة جانبية  13 حيرة        14 ضحكة كبيرة 15 قلق
+ * 16 نظارة شمسية         17 قبلة وقلب    18 قلق/عرق      19 تثاؤب     20 عيون نجوم
+ */
+private val FACE_IDS = intArrayOf(
+    R.drawable.face_01, R.drawable.face_02, R.drawable.face_03, R.drawable.face_04, R.drawable.face_05,
+    R.drawable.face_06, R.drawable.face_07, R.drawable.face_08, R.drawable.face_09, R.drawable.face_10,
+    R.drawable.face_11, R.drawable.face_12, R.drawable.face_13, R.drawable.face_14, R.drawable.face_15,
+    R.drawable.face_16, R.drawable.face_17, R.drawable.face_18, R.drawable.face_19, R.drawable.face_20
+)
+
+/** رقم الوجه (1..20) من معرّف الشكل s01..s20 */
+fun faceIndexOf(shapeId: String): Int =
+    (shapeId.removePrefix("s").toIntOrNull() ?: 1).coerceIn(1, 20)
+
+fun faceResOf(index: Int): Int = FACE_IDS[(index - 1).coerceIn(0, 19)]
+
+/** التعبير المطلوب من نظام السياق → رقم وجه. null = ابقَ على وجه الشكل النشط */
+fun faceForExpression(expression: String): Int? = when (expression) {
+    "happy"     -> 2
+    "laugh"     -> 14
+    "surprised" -> 11
+    "curious"   -> 4
+    "thinking"  -> 13
+    "sad"       -> 5
+    "worried"   -> 15
+    "sleepy"    -> 6
+    "yawn"      -> 19
+    "angry"     -> 10
+    "love"      -> 17
+    "cool"      -> 16
+    "excited"   -> 20
+    "playful"   -> 7
+    else        -> null
 }
 
+/** وجه ثابت (للمتجر والمعاينة) */
 @Composable
-fun MimoCharacter(expression: String = "neutral", shapeId: String = "s01", onTap: () -> Unit = {}) {
-    val bodyColor = Color(shapeColor(shapeId))
-    val infiniteTransition = rememberInfiniteTransition(label = "float")
-    val floatY by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 6f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = EaseInOutSine), RepeatMode.Reverse),
+fun FaceImage(shapeId: String, size: Dp, modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(faceResOf(faceIndexOf(shapeId))),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size)
+    )
+}
+
+// وجوه عيونها مغلقة أصلاً — لا نُجري عليها رمشاً
+private val EYES_CLOSED = setOf(2, 6, 8, 14, 16, 17, 19)
+
+@Composable
+fun MimoCharacter(
+    expression: String = "neutral",
+    shapeId: String = "s01",
+    size: Dp = 96.dp,
+    onTap: () -> Unit = {}
+) {
+    val baseIndex = faceIndexOf(shapeId)
+    val exprIndex = faceForExpression(expression)
+    val isSpeaking = Graph.isBubbleVisible.value
+
+    var blink by remember { mutableStateOf(false) }
+    var talkOpen by remember { mutableStateOf(false) }
+
+    // رمش طبيعي بفواصل عشوائية
+    LaunchedEffect(baseIndex, exprIndex) {
+        while (true) {
+            delay(Random.nextLong(2500, 6000))
+            if ((exprIndex ?: baseIndex) !in EYES_CLOSED) {
+                blink = true; delay(110); blink = false
+                if (Random.nextInt(5) == 0) { delay(160); blink = true; delay(100); blink = false }
+            }
+        }
+    }
+    // حركة الفم أثناء الكلام (تقريبية، مرتبطة بظهور الفقاعة)
+    LaunchedEffect(isSpeaking) {
+        if (!isSpeaking) { talkOpen = false; return@LaunchedEffect }
+        while (true) { talkOpen = !talkOpen; delay(Random.nextLong(160, 260)) }
+    }
+
+    val shown = when {
+        blink -> 6
+        isSpeaking && talkOpen && (exprIndex ?: baseIndex) !in EYES_CLOSED -> 11
+        else -> exprIndex ?: baseIndex
+    }
+
+    // الطفو يقرأ داخل graphicsLayer فقط => لا إعادة تركيب ولا قياس أثناء السحب
+    val transition = rememberInfiniteTransition(label = "float")
+    val floatY = transition.animateFloat(
+        initialValue = 0f, targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(2000, easing = EaseInOutSine), RepeatMode.Reverse),
         label = "floatY"
     )
 
-    var blinkScale by remember { mutableStateOf(1f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(Random.nextLong(2000, 5000))
-            blinkScale = 0f; delay(80); blinkScale = 1f
-        }
-    }
-
-    Canvas(modifier = Modifier
-        .size(80.dp)
-        .pointerInput(Unit) { detectTapGestures { onTap() } }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { translationY = floatY.value * density }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) }
     ) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f + floatY
-        val r = size.width * 0.42f
-
-        // جسم
-        drawCircle(bodyColor, r, Offset(cx, cy))
-        // وجه
-        drawCircle(Color.White, r * 0.75f, Offset(cx, cy))
-
-        when (expression) {
-            "happy"    -> drawHappy(cx, cy, r, blinkScale, bodyColor)
-            "sad"      -> drawSad(cx, cy, r, blinkScale, bodyColor)
-            "surprised"-> drawSurprised(cx, cy, r, blinkScale, bodyColor)
-            "sleepy"   -> drawSleepy(cx, cy, r, blinkScale, bodyColor)
-            else       -> drawNeutral(cx, cy, r, blinkScale, bodyColor)
+        Crossfade(targetState = shown, animationSpec = tween(90), label = "face") { idx ->
+            Image(
+                painter = painterResource(faceResOf(idx)),
+                contentDescription = "Mimo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(size)
+            )
         }
     }
-}
-
-private fun DrawScope.drawNeutral(cx: Float, cy: Float, r: Float, blink: Float, c: Color) {
-    val ey = cy - r * 0.1f
-    drawEye(cx - r * 0.28f, ey, r * 0.1f, blink, c)
-    drawEye(cx + r * 0.28f, ey, r * 0.1f, blink, c)
-    drawSmile(cx, cy + r * 0.15f, r * 0.3f, 0f, 180f, c)
-}
-
-private fun DrawScope.drawHappy(cx: Float, cy: Float, r: Float, blink: Float, c: Color) {
-    val ey = cy - r * 0.1f
-    drawEye(cx - r * 0.28f, ey, r * 0.1f, blink, c)
-    drawEye(cx + r * 0.28f, ey, r * 0.1f, blink, c)
-    drawSmile(cx, cy + r * 0.1f, r * 0.35f, 0f, 180f, c)
-}
-
-private fun DrawScope.drawSad(cx: Float, cy: Float, r: Float, blink: Float, c: Color) {
-    val ey = cy - r * 0.1f
-    drawEye(cx - r * 0.28f, ey, r * 0.1f, blink, c)
-    drawEye(cx + r * 0.28f, ey, r * 0.1f, blink, c)
-    drawSmile(cx, cy + r * 0.3f, r * 0.3f, 180f, 180f, c)
-}
-
-private fun DrawScope.drawSurprised(cx: Float, cy: Float, r: Float, blink: Float, c: Color) {
-    drawEye(cx - r * 0.28f, cy - r * 0.1f, r * 0.13f, blink, c)
-    drawEye(cx + r * 0.28f, cy - r * 0.1f, r * 0.13f, blink, c)
-    drawCircle(c, r * 0.1f, Offset(cx, cy + r * 0.25f))
-}
-
-private fun DrawScope.drawSleepy(cx: Float, cy: Float, r: Float, blink: Float, c: Color) {
-    val ey = cy - r * 0.1f
-    drawEye(cx - r * 0.28f, ey, r * 0.1f, 0.2f, c)
-    drawEye(cx + r * 0.28f, ey, r * 0.1f, 0.2f, c)
-    drawSmile(cx, cy + r * 0.2f, r * 0.25f, 0f, 180f, c)
-}
-
-private fun DrawScope.drawEye(x: Float, y: Float, r: Float, blink: Float, c: Color) {
-    val h = r * blink
-    if (h < 0.01f) {
-        drawLine(c, Offset(x - r, y), Offset(x + r, y), r * 0.4f)
-        return
-    }
-    drawOval(c, Offset(x - r, y - h), androidx.compose.ui.geometry.Size(r * 2, h * 2))
-    drawCircle(Color.White, r * 0.35f, Offset(x + r * 0.2f, y - h * 0.3f))
-}
-
-private fun DrawScope.drawSmile(cx: Float, cy: Float, r: Float, startAngle: Float, sweepAngle: Float, c: Color) {
-    drawArc(
-        color = c,
-        startAngle = startAngle,
-        sweepAngle = sweepAngle,
-        useCenter = false,
-        topLeft = Offset(cx - r, cy - r * 0.5f),
-        size = androidx.compose.ui.geometry.Size(r * 2, r),
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.18f)
-    )
 }

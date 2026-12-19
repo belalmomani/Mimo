@@ -89,13 +89,12 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
 
             val replyText = result.getOrElse { err ->
                 when {
-                    err.message == "no_key" ->
-                        CompanionPersonality.getOfflineReply(ctx, text)
                     err.message?.startsWith("limit_reached") == true ->
-                        "وصلت للحد اليومي المجاني (${AiKeyManager.FREE_DAILY_LIMIT} طلب). " +
-                        "أضف مفتاحك من إعدادات الذكاء الاصطناعي لمحادثات غير محدودة 🌟"
+                        "وصلت للحد اليومي المجاني (${AiKeyManager.FREE_DAILY_LIMIT} رسائل). " +
+                        "أضف مفتاحك المجاني (Groq أو Gemini) من إعدادات الذكاء الاصطناعي لمحادثات أكثر 🌟"
                     else ->
-                        CompanionPersonality.getOfflineReply(ctx, text)
+                        "تعذّر الوصول للذكاء الاصطناعي الآن، تأكد من الإنترنت أو أضف مفتاحك من إعدادات الذكاء الاصطناعي. " +
+                        "أنا هنا وسأسمعك عندما يعود الاتصال."
                 }
             }
 
@@ -105,7 +104,7 @@ fun MimoCompanionScreen(onBack: () -> Unit) {
             remaining.value = AiKeyManager.remainingFree(ctx)
 
             // أظهر الرد في فقاعة ميمو أيضاً
-            Graph.showScreenComment(replyText)
+            if (result.isSuccess) Graph.showScreenComment(replyText)
             isLoading = false
         }
     }
@@ -446,7 +445,7 @@ private fun WelcomeState(name: String, onSuggestionClick: (String) -> Unit) {
             "أنا تعبان اليوم 😔",
             "كيف حالك يا Mimo؟",
             "محتاج تحفيز 💪",
-            "ما هو هدف الماء اليوم؟"
+            "💡 أعطني فكرة جديدة"
         )
 
         suggestions.forEach { suggestion ->

@@ -44,10 +44,21 @@ object AiKeyManager {
     /** المفتاح الفعّال: مفتاح المستخدم إن وجد، وإلا المفتاح المجاني */
     fun activeKey(ctx: Context): String {
         val userKey = getUserKey(ctx)
-        return if (userKey.isNotBlank()) userKey else BUILT_IN_FREE_KEY
+        if (userKey.isNotBlank()) return userKey
+        // مفاتيح الأدمن الصالحة (غير المنتهية)
+        val adminKey = try {
+            com.mimo.companion.admin.AdminKeyStore.getAll(ctx)
+                .firstOrNull { it.expiresAt == 0L || it.expiresAt > System.currentTimeMillis() }?.key
+        } catch (e: Exception) { null }
+        if (!adminKey.isNullOrBlank()) return adminKey
+        return BUILT_IN_FREE_KEY
     }
 
-    fun hasKey(ctx: Context) = activeKey(ctx).isNotBlank()
+    /** لا يوجد أي مفتاح — يُستخدم المزود المجاني بلا مفتاح (محدود يومياً) */
+    fun isKeyless(ctx: Context) = activeKey(ctx).isBlank()
+
+    /** الذكاء الاصطناعي متاح دائماً: بمفتاح أو بالمزود المجاني */
+    fun hasKey(ctx: Context) = true
 
     // ── حساب الاستخدام اليومي (للخطة المجانية) ──────────────────────
     fun dailyUsage(ctx: Context): Int {

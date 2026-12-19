@@ -110,6 +110,9 @@ object Graph {
         }
 
         AlarmScheduler.scheduleAll(appContext)
+        com.mimo.companion.prayer.PrayerScheduler.scheduleNext(appContext)
+        com.mimo.companion.habits.HabitScheduler.scheduleAll(appContext)
+        com.mimo.companion.activity.StepTracker.start(appContext)
         EmotionalMemory.updateStreak(appContext)
         startScheduleLoop()
     }
@@ -118,6 +121,29 @@ object Graph {
         darkThemeOverride.value = value
         val prefs = appContext.getSharedPreferences("mimo_app", android.content.Context.MODE_PRIVATE)
         prefs.edit().putInt("theme_override", when (value) { false -> 0; true -> 1; else -> -1 }).apply()
+    }
+
+    // ── موضع النافذة العائمة ───────────────────────────────────────
+    fun savePosition(x: Int, y: Int) {
+        appContext.getSharedPreferences("mimo_app", Context.MODE_PRIVATE)
+            .edit().putInt("pos_x", x).putInt("pos_y", y).apply()
+    }
+
+    fun restorePosition(p: WindowManager.LayoutParams) {
+        val prefs = appContext.getSharedPreferences("mimo_app", Context.MODE_PRIVATE)
+        p.x = prefs.getInt("pos_x", p.x)
+        p.y = prefs.getInt("pos_y", p.y)
+    }
+
+    // ── تعبير مؤقت للوجه (يعود للوجه الأساسي بعد المدة) ───────────────
+    private var exprJob: kotlinx.coroutines.Job? = null
+    fun express(expression: String, ms: Long = 6000) {
+        exprJob?.cancel()
+        exprJob = scope.launch(Dispatchers.Main) {
+            characterExpression.value = expression
+            delay(ms)
+            characterExpression.value = "neutral"
+        }
     }
 
     fun showScreenComment(text: String) {
@@ -130,14 +156,23 @@ object Graph {
         }
     }
 
+    /** يزيل الرموز التعبيرية والزخارف لكي لا ينطقها الصوت ("نجمة"، "وجه مبتسم"...) */
+    fun speakable(text: String): String =
+        text.replace(Regex("[\\p{So}\\p{Cs}\\p{Sk}\\u200d\\ufe0f\\u20e3]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+
     fun voice(text: String) {
-        if (::tts.isInitialized) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+        val clean = speakable(text)
+        if (clean.isBlank()) return
+        if (com.mimo.companion.quiet.QuietHours.isQuietNow(appContext)) return
+        if (::tts.isInitialized) tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, null)
     }
 
     fun onTapped() {
         val custom = customPhrases.pickForTap()
+        express("happy", 3000)
         if (custom != null) presentCustom(custom)
-        else showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.TAP).ifBlank { dialogue.reply().text })
+        else com.mimo.companion.companion.SmartComments.onTap(appContext)
     }
 
     fun onMoodLogged(level: MoodLevel) {
@@ -150,10 +185,15 @@ object Graph {
             MoodLevel.SAD      -> VoiceEvent.MOOD_SAD
         }
         EmotionalMemory.setLastMood(appContext, level.name)
+        express(when (level) {
+            MoodLevel.GREAT -> "excited"; MoodLevel.GOOD -> "happy"; MoodLevel.OKAY -> "neutral"
+            MoodLevel.TIRED -> "sleepy"; MoodLevel.STRESSED -> "worried"; MoodLevel.SAD -> "sad"
+        })
         showScreenComment(VoiceProfile.getText(appContext, event))
     }
 
     fun onWaterDrunk(current: Int, goal: Int) {
+        express(if (current >= goal) "excited" else "happy", 4000)
         val event = if (current >= goal) VoiceEvent.WATER_GOAL else VoiceEvent.WATER
         val base = VoiceProfile.getText(appContext, event)
         val phrase = if (current < goal) "$base ($current/$goal)" else base
@@ -188,7 +228,7 @@ object Graph {
 
                 // Sleep tracker
                 if (h == sleep.bedtimeHour && m == sleep.bedtimeMin) {
-                    withContext(Dispatchers.Main) { showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.SLEEP_BED)) }
+                    withContext(Dispatchers.Main) { express("yawn", 8000); showScreenComment(VoiceProfile.getText(appContext, VoiceEvent.SLEEP_BED)) }
                     NotificationHelper.notifySleepBedtime(appContext)
                 }
                 if (h == sleep.wakeHour && m == sleep.wakeMin) {
@@ -211,6 +251,22 @@ object Graph {
                     NotificationHelper.notifyDailyQuote(appContext, "\"${q.text}\" — ${q.author}")
                 }
 
+                // تذكير الحركة (اختياري): لا نفترض الجلوس، فقط نقترح بلطف عند غياب بيانات حركة
+                if (com.mimo.companion.activity.StepTracker.enabled(appContext) &&
+                    com.mimo.companion.activity.StepTracker.sensorAvailable &&
+                    !com.mimo.companion.quiet.QuietHours.isQuietNow(appContext) &&
+                    h in com.mimo.companion.activity.StepTracker.remindFrom(appContext)..com.mimo.companion.activity.StepTracker.remindTo(appContext)) {
+                    val idleMs = com.mimo.companion.activity.StepTracker.idleMinutes(appContext) * 60_000L
+                    val now = System.currentTimeMillis()
+                    val lastMove = com.mimo.companion.activity.StepTracker.lastMoveAt()
+                    if (lastMove > 0 && now - lastMove > idleMs && now - com.mimo.companion.activity.StepTracker.lastReminderAt() > idleMs) {
+                        com.mimo.companion.activity.StepTracker.markReminded()
+                        val msg = "ما سجلنا حركة تُذكر من فترة، شو رأيك تتمشى شوي؟"
+                        withContext(Dispatchers.Main) { express("playful", 6000); showScreenComment(msg) }
+                        NotificationHelper.notifyMove(appContext, msg)
+                    }
+                }
+
                 // Water reminder hourly 08–21
                 if (h in 8..21 && m == 0 && !water.goalReached()) {
                     val pct = (water.glasses.value * 100.0 / water.dailyGoal).roundToInt()
@@ -231,7 +287,7 @@ object Graph {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).also { it.gravity = Gravity.TOP or Gravity.START; it.x = 0; it.y = 100 }
     }

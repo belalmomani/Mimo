@@ -50,6 +50,7 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
 
     private fun showOverlay() {
         val params = Graph.defaultLayoutParams()
+        Graph.restorePosition(params)
         Graph.layoutParams = params
 
         val view = ComposeView(this).apply {
@@ -60,27 +61,44 @@ class FloatingService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedSta
                 val bubbleText by Graph.bubbleText
                 val isBubbleVisible by Graph.isBubbleVisible
                 val activeShapeId by Graph.storeRepo.activeShapeId.collectAsState()
+                val expression by Graph.characterExpression
                 FloatingOverlay(
                     bubbleText = bubbleText,
                     isBubbleVisible = isBubbleVisible,
                     activeShapeId = activeShapeId,
+                    expression = expression,
                     onTap = { Graph.onTapped() }
                 )
             }
         }
 
-        var lastX = 0f; var lastY = 0f; var startX = 0; var startY = 0
+        // ── سحب سلس: لا نحدّث النافذة إلا بعد تجاوز حد اللمس، ونحفظ الموضع عند الإفلات ──
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false
         view.setOnTouchListener { _, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    lastX = event.rawX; lastY = event.rawY
-                    startX = params.x; startY = params.y; false
+                    downX = event.rawX; downY = event.rawY
+                    startX = params.x; startY = params.y; dragging = false
+                    false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX + (event.rawX - lastX).toInt()
-                    params.y = startY + (event.rawY - lastY).toInt()
-                    Graph.windowManager.updateViewLayout(view, params)
-                    true
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) dragging = true
+                    if (dragging) {
+                        params.x = startX + dx.toInt()
+                        params.y = startY + dy.toInt()
+                        Graph.windowManager.updateViewLayout(view, params)
+                        true
+                    } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        Graph.savePosition(params.x, params.y)
+                        dragging = false
+                        true
+                    } else false
                 }
                 else -> false
             }

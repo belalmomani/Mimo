@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <application
         android:name=".MimoApp"
@@ -57,6 +59,10 @@
                 <action android:name="com.mimo.companion.ALARM_WAKEUP" />
                 <action android:name="com.mimo.companion.ALARM_MOOD" />
                 <action android:name="com.mimo.companion.ALARM_QUOTE" />
+                <action android:name="com.mimo.companion.ALARM_PRAYER" />
+                <action android:name="com.mimo.companion.PRAYER_DONE" />
+                <action android:name="com.mimo.companion.PRAYER_SNOOZE" />
+                <action android:name="com.mimo.companion.ALARM_HABIT" />
             </intent-filter>
         </receiver>
 

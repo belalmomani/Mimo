@@ -76,9 +76,9 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             Surface(shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("مفتاح OpenAI / Gemini الخاص بك", fontWeight = FontWeight.Bold)
+                    Text("مفتاحك الخاص (Groq / Gemini / OpenAI / OpenRouter)", fontWeight = FontWeight.Bold)
                     Text(
-                        "احصل على مفتاح مجاني من:\n• OpenAI: platform.openai.com\n• Google Gemini: aistudio.google.com",
+                        "احصل على مفتاح مجاني من:\n• Groq (الأسهل): console.groq.com\n• Google Gemini: aistudio.google.com\n• OpenAI (مدفوع): platform.openai.com",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
